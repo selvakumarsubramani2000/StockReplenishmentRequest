@@ -1,0 +1,131 @@
+﻿@page "/create"
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<PageTitle>New Replenishment Request</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">New Replenishment Request</MudText>
+
+<MudPaper Class="pa-6" MaxWidth="700px">
+    <MudGrid>
+        <MudItem xs="12">
+            <MudTextField @bind-Value="_stockLocation" Label="Stock Location"
+                          Placeholder="e.g. Line-A / Station-3"
+                          Required="true" RequiredError="Location is required." />
+        </MudItem>
+        <MudItem xs="12">
+            <MudSelect T="string" Label="Priority" @bind-Value="_priority">
+                <MudSelectItem Value="@("Low")">Low</MudSelectItem>
+                <MudSelectItem Value="@("Normal")">Normal</MudSelectItem>
+                <MudSelectItem Value="@("Urgent")">Urgent</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+
+    <MudDivider Class="my-4" />
+    <MudText Typo="Typo.h6" Class="mb-2">Line Items</MudText>
+
+    @foreach (var item in _lineItems)
+    {
+        <MudPaper Outlined="true" Class="pa-3 mb-3">
+            <MudGrid>
+                <MudItem xs="12" sm="3">
+                    <MudTextField @bind-Value="item.ArticleNumber" Label="Article No."
+                                  Placeholder="ART-001" Required="true" />
+                </MudItem>
+                <MudItem xs="12" sm="5">
+                    <MudTextField @bind-Value="item.Description" Label="Description"
+                                  Placeholder="e.g. Bolt M8x20" Required="true" />
+                </MudItem>
+                <MudItem xs="12" sm="3">
+                    <MudNumericField @bind-Value="item.RequestedQuantity" Label="Quantity"
+                                     Min="1" Required="true" />
+                </MudItem>
+                <MudItem xs="12" sm="1" Class="d-flex align-center">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                   Color="Color.Error"
+                                   OnClick="@(() => RemoveItem(item))" />
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    }
+
+    <MudButton StartIcon="@Icons.Material.Filled.Add"
+               Variant="Variant.Text" Color="Color.Primary"
+               OnClick="AddItem" Class="mb-4">Add Line Item</MudButton>
+
+    <MudDivider Class="mb-4" />
+
+    <div class="d-flex gap-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   OnClick="Submit" Disabled="_saving">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Save as Draft
+        </MudButton>
+        <MudButton Variant="Variant.Text" Href="/">Cancel</MudButton>
+    </div>
+</MudPaper>
+
+@code {
+    private string _stockLocation = "";
+    private string _priority = "Normal";
+    private List<LineItemForm> _lineItems = new() { new LineItemForm() };
+    private bool _saving = false;
+
+    private void AddItem() => _lineItems.Add(new LineItemForm());
+    private void RemoveItem(LineItemForm item)
+    {
+        if (_lineItems.Count > 1) _lineItems.Remove(item);
+    }
+
+    private async Task Submit()
+    {
+        if (string.IsNullOrWhiteSpace(_stockLocation))
+        {
+            Snackbar.Add("Stock location is required.", Severity.Warning);
+            return;
+        }
+        if (_lineItems.Any(i => string.IsNullOrWhiteSpace(i.ArticleNumber)
+                             || string.IsNullOrWhiteSpace(i.Description)
+                             || i.RequestedQuantity < 1))
+        {
+            Snackbar.Add("Please fill in all line item fields.", Severity.Warning);
+            return;
+        }
+
+        _saving = true;
+        var response = await Api.CreateRequestAsync(new
+        {
+            stockLocation = _stockLocation,
+            priority = _priority,
+            lineItems = _lineItems.Select(i => new
+            {
+                articleNumber = i.ArticleNumber,
+                description = i.Description,
+                requestedQuantity = i.RequestedQuantity
+            })
+        });
+
+        if (response.IsSuccessStatusCode)
+        {
+            Snackbar.Add("Request created successfully!", Severity.Success);
+            Nav.NavigateTo("/");
+        }
+        else
+        {
+            Snackbar.Add("Failed to create request. Please try again.", Severity.Error);
+        }
+        _saving = false;
+    }
+
+    private class LineItemForm
+    {
+        public string ArticleNumber { get; set; } = "";
+        public string Description { get; set; } = "";
+        public int RequestedQuantity { get; set; } = 1;
+    }
+}

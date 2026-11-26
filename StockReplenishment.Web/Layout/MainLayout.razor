@@ -1,0 +1,13 @@
+﻿@inherits LayoutComponentBase
+
+<MudLayout>
+    <MudAppBar Color="Color.Primary" Fixed="true">
+        <MudText Typo="Typo.h6"> Stock Replenishment System</MudText>
+        <MudSpacer />
+        <MudButton Href="/" Color="Color.Inherit">All Requests</MudButton>
+        <MudButton Href="/create" Color="Color.Inherit" Variant="Variant.Outlined">+ New Request</MudButton>
+    </MudAppBar>
+    <MudMainContent Style="margin-top:64px; padding:24px;">
+        @Body
+    </MudMainContent>
+</MudLayout>

@@ -1,0 +1,299 @@
+﻿@page "/requests/{Id:int}"
+@inject ApiClient Api
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+
+<PageTitle>Request #@Id</PageTitle>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_request is null)
+{
+    <MudAlert Severity="Severity.Error">Request not found.</MudAlert>
+}
+else
+{
+    <MudBreadcrumbs Items="_breadcrumbs" Class="mb-2 pl-0" />
+    <MudText Typo="Typo.h5" Class="mb-4">Request #@_request.Id</MudText>
+
+    @* Info Card *@
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4 mb-4">
+                <MudText Typo="Typo.h6" Class="mb-3">Details</MudText>
+                <MudGrid>
+                    <MudItem xs="6"><MudText Typo="Typo.caption">Location</MudText></MudItem>
+                    <MudItem xs="6"><MudText>@_request.StockLocation</MudText></MudItem>
+
+                    <MudItem xs="6"><MudText Typo="Typo.caption">Status</MudText></MudItem>
+                    <MudItem xs="6">
+                        <MudChip T="string" Color="@GetStatusColor(_request.Status)" Size="Size.Small">
+                            @_request.Status
+                        </MudChip>
+                    </MudItem>
+
+                    <MudItem xs="6"><MudText Typo="Typo.caption">Priority</MudText></MudItem>
+                    <MudItem xs="6">
+                        <MudChip T="string" Color="@GetPriorityColor(_request.Priority)" Size="Size.Small">
+                            @_request.Priority
+                        </MudChip>
+                    </MudItem>
+
+                    <MudItem xs="6"><MudText Typo="Typo.caption">Created</MudText></MudItem>
+                    <MudItem xs="6"><MudText>@_request.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</MudText></MudItem>
+
+                    @if (_request.SubmittedAt.HasValue)
+                    {
+                        <MudItem xs="6"><MudText Typo="Typo.caption">Submitted</MudText></MudItem>
+                        <MudItem xs="6"><MudText>@_request.SubmittedAt.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</MudText></MudItem>
+                    }
+
+                    @if (_request.Status == "Submitted" || _request.Status == "Approved" || _request.Status == "Fulfilled")
+                    {
+                        <MudItem xs="6"><MudText Typo="Typo.caption">Stock Check</MudText></MudItem>
+                        <MudItem xs="6">
+                            @if (_stockPending)
+                            {
+                                <MudChip T="string" Color="Color.Warning" Size="Size.Small">
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" />
+                                    Checking...
+                                </MudChip>
+                            }
+                            else if (_request.StockAvailable == true)
+                            {
+                                <MudChip T="string" Color="Color.Success" Size="Size.Small">✅ Available</MudChip>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Color="Color.Error" Size="Size.Small">❌ Unavailable</MudChip>
+                            }
+                        </MudItem>
+                    }
+
+                    @if (!string.IsNullOrEmpty(_request.RejectionReason))
+                    {
+                        <MudItem xs="12">
+                            <MudAlert Severity="Severity.Error" Class="mt-2">
+                                <strong>Rejection Reason:</strong> @_request.RejectionReason
+                            </MudAlert>
+                        </MudItem>
+                    }
+                </MudGrid>
+            </MudPaper>
+        </MudItem>
+
+        @* Actions Card *@
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4 mb-4">
+                <MudText Typo="Typo.h6" Class="mb-3">Actions</MudText>
+                <div class="d-flex flex-column gap-3">
+                    @if (_request.Status == "Draft")
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                   OnClick="SubmitRequest" Disabled="_busy">
+                            Submit for Approval
+                        </MudButton>
+                    }
+                    @if (_request.Status == "Submitted")
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Success"
+                                   OnClick="ApproveRequest" Disabled="_busy">
+                            Approve
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error"
+                                   OnClick="OpenRejectDialog" Disabled="_busy">
+                            Reject
+                        </MudButton>
+                    }
+                    @if (_request.Status == "Approved")
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Dark"
+                                   OnClick="FulfillRequest" Disabled="_busy">
+                            Mark as Fulfilled
+                        </MudButton>
+                    }
+                    @if (_request.Status is "Rejected" or "Fulfilled" or "Draft")
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            No actions available for this status.
+                        </MudText>
+                    }
+                </div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @*  Line Items  *@
+    <MudPaper Class="pa-4">
+        <MudText Typo="Typo.h6" Class="mb-3">Line Items</MudText>
+        <MudTable Items="_request.LineItems" Dense="true" Hover="true">
+            <HeaderContent>
+                <MudTh>Article No.</MudTh>
+                <MudTh>Description</MudTh>
+                <MudTh>Requested Qty</MudTh>
+                <MudTh>Fulfilled Qty</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.ArticleNumber</MudTd>
+                <MudTd>@context.Description</MudTd>
+                <MudTd>@context.RequestedQuantity</MudTd>
+                <MudTd>@(context.FulfilledQuantity?.ToString() ?? "—")</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+}
+
+@* Reject Dialog *@
+<MudDialog @bind-Visible="_rejectDialogOpen">
+    <TitleContent>Reject Request</TitleContent>
+    <DialogContent>
+        <MudTextField @bind-Value="_rejectionReason" Label="Reason for rejection"
+                      Lines="3" Required="true" Class="mt-2" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _rejectDialogOpen = false)">Cancel</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled"
+                   OnClick="ConfirmReject" Disabled="@(string.IsNullOrWhiteSpace(_rejectionReason))">
+            Confirm Reject
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private ReplenishmentRequestDto? _request;
+    private bool _loading = true;
+    private bool _busy = false;
+    private bool _stockPending = false;
+    private bool _rejectDialogOpen = false;
+    private string _rejectionReason = "";
+
+    private List<BreadcrumbItem> _breadcrumbs = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRequest();
+        _breadcrumbs = new List<BreadcrumbItem>
+        {
+            new("All Requests", href: "/"),
+            new($"Request #{Id}", href: null, disabled: true)
+        };
+    }
+
+    private async Task LoadRequest()
+    {
+        _loading = true;
+        _request = await Api.GetRequestAsync(Id);
+        _loading = false;
+
+        // If stock check is pending, start polling
+        if (_request?.StockAvailable is null &&
+            _request?.Status is "Submitted")
+        {
+            _stockPending = true;
+            _ = PollStockStatus();
+        }
+    }
+
+    private async Task PollStockStatus()
+    {
+        while (_stockPending)
+        {
+            await Task.Delay(2500);
+            var status = await Api.GetStockStatusAsync(Id);
+            if (status is not null && !status.IsPending)
+            {
+                _request!.StockAvailable = status.StockAvailable;
+                _stockPending = false;
+                StateHasChanged();
+                break;
+            }
+        }
+    }
+
+    private async Task SubmitRequest()
+    {
+        _busy = true;
+        var res = await Api.SubmitRequestAsync(Id);
+        if (res.IsSuccessStatusCode)
+        {
+            Snackbar.Add("Request submitted! Stock check running...", Severity.Success);
+            await LoadRequest();
+        }
+        else Snackbar.Add("Failed to submit.", Severity.Error);
+        _busy = false;
+    }
+
+    private async Task ApproveRequest()
+    {
+        _busy = true;
+        var res = await Api.ApproveRequestAsync(Id);
+        if (res.IsSuccessStatusCode)
+        {
+            Snackbar.Add("Request approved!", Severity.Success);
+            await LoadRequest();
+        }
+        else Snackbar.Add("Failed to approve.", Severity.Error);
+        _busy = false;
+    }
+
+    private void OpenRejectDialog()
+    {
+        _rejectionReason = "";
+        _rejectDialogOpen = true;
+    }
+
+    private async Task ConfirmReject()
+    {
+        _rejectDialogOpen = false;
+        _busy = true;
+        var res = await Api.RejectRequestAsync(Id, new { reason = _rejectionReason });
+        if (res.IsSuccessStatusCode)
+        {
+            Snackbar.Add("Request rejected.", Severity.Info);
+            await LoadRequest();
+        }
+        else Snackbar.Add("Failed to reject.", Severity.Error);
+        _busy = false;
+    }
+
+    private async Task FulfillRequest()
+    {
+        _busy = true;
+        var fulfillItems = _request!.LineItems.Select(i => new
+        {
+            lineItemId = i.Id,
+            fulfilledQuantity = i.RequestedQuantity
+        });
+        var res = await Api.FulfillRequestAsync(Id, new { items = fulfillItems });
+        if (res.IsSuccessStatusCode)
+        {
+            Snackbar.Add("Request fulfilled!", Severity.Success);
+            await LoadRequest();
+        }
+        else Snackbar.Add("Failed to fulfill.", Severity.Error);
+        _busy = false;
+    }
+
+    private static Color GetStatusColor(string status) => status switch
+    {
+        "Draft" => Color.Default,
+        "Submitted" => Color.Info,
+        "Approved" => Color.Success,
+        "Rejected" => Color.Error,
+        "Fulfilled" => Color.Dark,
+        _ => Color.Default
+    };
+
+    private static Color GetPriorityColor(string priority) => priority switch
+    {
+        "Urgent" => Color.Error,
+        "Normal" => Color.Warning,
+        "Low" => Color.Default,
+        _ => Color.Default
+    };
+}
