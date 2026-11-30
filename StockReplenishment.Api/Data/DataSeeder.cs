@@ -13,8 +13,9 @@ public static class DataSeeder
             new ReplenishmentRequest
             {
                 StockLocation = "Line-A / Station-3",
-                Status = RequestStatus.Draft,
+                Status = RequestStatus.Approved,
                 Priority = Priority.Normal,
+                StockAvailable = false,
                 CreatedAt = DateTime.UtcNow.AddDays(-1),
                 LineItems = new List<LineItem>
                 {
@@ -27,7 +28,7 @@ public static class DataSeeder
                 StockLocation = "Line-B / Station-1",
                 Status = RequestStatus.Submitted,
                 Priority = Priority.Urgent,
-                StockAvailable = null,  // stock check still pending
+                StockAvailable = true,  
                 CreatedAt = DateTime.UtcNow.AddDays(-2),
                 SubmittedAt = DateTime.UtcNow.AddHours(-1),
                 LineItems = new List<LineItem>

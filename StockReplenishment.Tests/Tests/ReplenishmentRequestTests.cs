@@ -1,12 +1,13 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using NUnit.Framework;
+using StockReplenishment.Api.Controllers;
 using StockReplenishment.Api.Data;
+using StockReplenishment.Api.DTOs;
 using StockReplenishment.Api.Models;
 using StockReplenishment.Api.Services;
-using StockReplenishment.Api.Controllers;
-using StockReplenishment.Api.DTOs;
-using Microsoft.AspNetCore.Mvc;
 
 namespace StockReplenishment.Tests;
 
@@ -15,6 +16,7 @@ public class ReplenishmentRequestTests
 {
     private AppDbContext _db = null!;
     private IStockValidationService _stockService = null!;
+    private IServiceScopeFactory _scopeFactory = null!;
     private ReplenishmentRequestsController _controller = null!;
 
     [SetUp]
@@ -27,7 +29,8 @@ public class ReplenishmentRequestTests
 
         _db = new AppDbContext(options);
         _stockService = Substitute.For<IStockValidationService>();
-        _controller = new ReplenishmentRequestsController(_db, _stockService);
+        _scopeFactory = Substitute.For<IServiceScopeFactory>();
+        _controller = new ReplenishmentRequestsController(_db, _stockService, _scopeFactory);
     }
 
     [TearDown]

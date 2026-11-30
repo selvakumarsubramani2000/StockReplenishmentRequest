@@ -3,6 +3,8 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject NavigationManager Nav
+@implements IDisposable
+
 
 <PageTitle>Request #@Id</PageTitle>
 
@@ -296,4 +298,9 @@ else
         "Low" => Color.Default,
         _ => Color.Default
     };
+
+    public void Dispose()
+    {
+        _stockPending = false;
+    }
 }

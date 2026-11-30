@@ -13,11 +13,12 @@ public class ReplenishmentRequestsController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IStockValidationService _stockService;
-
-    public ReplenishmentRequestsController(AppDbContext db, IStockValidationService stockService)
+    private readonly IServiceScopeFactory _scopeFactory;
+    public ReplenishmentRequestsController(AppDbContext db, IStockValidationService stockService, IServiceScopeFactory scopeFactory)
     {
         _db = db;
         _stockService = stockService;
+        _scopeFactory = scopeFactory;
     }
 
     // GET /api/requests
@@ -138,13 +139,14 @@ public class ReplenishmentRequestsController : ControllerBase
         {
             var result = await _stockService.CheckAvailabilityAsync(id);
 
-            // Create a new scope to get a fresh DbContext
-            using var scope = HttpContext.RequestServices.CreateScope();
+            //_scopeFactory: singleton and outlives the HTTP request
+            using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var req = await db.Requests.FindAsync(id);
             if (req is not null)
             {
                 req.StockAvailable = result;
+                //Console.WriteLine($"-----req.StockAvailable={result}------");
                 await db.SaveChangesAsync();
             }
         });
